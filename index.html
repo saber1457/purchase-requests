@@ -373,6 +373,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       <button type="button" class="view-tab" id="viewDone" aria-pressed="false">✅ تقرير المنفذة<span class="cnt" id="cntDone">0</span></button>
     </div>
     <button type="button" class="btn btn-outline" id="backToMain" style="display:none;margin-bottom:12px">↩️ رجوع إلى القائمة الرئيسية</button>
+    <button type="button" class="btn btn-outline" id="backHome" style="display:none;margin-bottom:12px">↩️ رجوع إلى الصفحة الرئيسية</button>
     <div class="toolbar">
       <div class="search">
         <label for="q">بحث</label>
@@ -451,6 +452,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
           <label for="uRole">الدور *</label>
           <select id="uRole">
             <option value="employee">موظف — تسجيل طلبات بس</option>
+            <option value="viewer">اطلاع فقط — مشاهدة وطباعة بس</option>
             <option value="admin">أدمن — تسجيل وإدارة كاملة</option>
           </select>
         </div>
@@ -645,7 +647,8 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   var tbody = $("tbody"), cards = $("cards");
 
   function isAdmin(){ return userRole === "admin"; }
-  function roleLabel(){ return isAdmin() ? "أدمن" : "موظف"; }
+  function isViewer(){ return userRole === "viewer"; }
+  function roleLabel(){ return isAdmin() ? "أدمن" : isViewer() ? "اطلاع فقط" : "موظف"; }
 
   /* ---------- تحويل بين صف قاعدة البيانات ونموذج التطبيق ---------- */
   function toApp(row){
@@ -699,6 +702,11 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     $("catalogBtn").style.display = isAdmin() ? "" : "none";
     $("catalogCard").hidden = true;
     $("importWrap").style.display = isAdmin() ? "" : "none";
+    /* حساب الاطلاع: مشاهدة وطباعة بس — لا تسجيل ولا تصدير */
+    $("toggleFormBtn").style.display = isViewer() ? "none" : "";
+    $("heroExport").style.display = isViewer() ? "none" : "";
+    $("exportBtn").style.display = isViewer() ? "none" : "";
+    if(isViewer() && isFormOpen()) closeForm();
   }
   function showApp(){
     $("authScreen").hidden = true;
@@ -964,6 +972,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     $("regTitle").textContent = view==="done" ? "تقرير الطلبات المنفذة" : "سجل الطلبات الجارية";
     $("chips").style.display = view==="done" ? "none" : "";
     $("backToMain").style.display = view==="done" ? "" : "none";
+    $("backHome").style.display = view==="active" ? "" : "none";
     $("openPrint").textContent = view==="done" ? "🖨️ معاينة وطباعة التقرير" : "🖨️ معاينة وطباعة السجل";
     $("q").placeholder = view==="done" ? "ابحث في تقرير المنفذة برقم الطلب أو كلمة من الوصف…" : "ابحث في الطلبات الجارية برقم الطلب أو كلمة من الوصف…";
 
@@ -1315,6 +1324,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     resetForm(); closeForm();
   }
   function toggleForm(){
+    if(isViewer()) return;
     if(isFormOpen()){
       confirmCloseForm();
     } else {
@@ -1330,6 +1340,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   /* تسجيل / تعديل طلب — الحفظ في Supabase */
   $("reqForm").addEventListener("submit", async function(e){
     e.preventDefault();
+    if(isViewer()){ showMsg("حساب الاطلاع للمشاهدة والطباعة بس.", false); return; }
     var number = $("fNumber").value.trim();
     var date = $("fDate").value;
     var desc = $("fDesc").value.trim();
@@ -1641,6 +1652,15 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   $("viewActive").addEventListener("click", function(){ setView("active"); });
   $("viewDone").addEventListener("click", function(){ setView("done"); });
   $("backToMain").addEventListener("click", function(){ setView("active"); });
+  /* الرجوع للصفحة الرئيسية: مسح البحث والفلتر والطلوع لأول الصفحة */
+  $("backHome").addEventListener("click", function(){
+    $("q").value = "";
+    filter = "all";
+    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(c){ c.classList.toggle("active", c.getAttribute("data-f")==="all"); c.setAttribute("aria-pressed", c.getAttribute("data-f")==="all" ? "true" : "false"); });
+    hideCombo();
+    render();
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
   $("chips").addEventListener("click", function(e){
     var chip = e.target.closest(".chip"); if(!chip) return;
     filter = chip.getAttribute("data-f");
@@ -1734,6 +1754,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
 
   /* ---------- تصدير / استيراد Excel (CSV) ---------- */
   function exportCSV(){
+    if(isViewer()){ showToast("حساب الاطلاع للمشاهدة والطباعة بس.", false); return; }
     var list = requests.filter(inView); /* التصدير للقائمة المفتوحة مثل الطباعة: الجارية أو تقرير المنفذة */
     var head = ["م","رقم الطلب","تاريخ الطلب","وصف وبيانات الطلب","الأصناف","تاريخ عروض الأسعار","تاريخ البت","تاريخ التنفيذ","الحالة","ملاحظات"];
     /* تعقيم حقن صيغ Excel: قيمة تبدأ بـ = + - @ | % تُسبق بفاصلة عليا */
@@ -2062,7 +2083,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       var session = (await db.auth.getSession()).data.session;
       if(!session){ showUserMsg("انتهت الجلسة — سجّل الدخول مرة أخرى.", false); return; }
       var created = await callManageUsers("create-user", { name: name, username: username, email: email, password: password, role: role }, session.access_token);
-      showUserMsg("تم إنشاء حساب " + name + " (" + (role === "admin" ? "أدمن" : "موظف") + ") بنجاح. اسم الدخول: " + (created.username || username) + ".", true);
+      showUserMsg("تم إنشاء حساب " + name + " (" + (role === "admin" ? "أدمن" : role === "viewer" ? "اطلاع فقط" : "موظف") + ") بنجاح. اسم الدخول: " + (created.username || username) + ".", true);
       $("userForm").reset();
     }catch(err){
       showUserMsg("تعذّر إنشاء الحساب: " + friendlyErr(err), false);
