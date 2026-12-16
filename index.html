@@ -169,6 +169,11 @@ legend{font-weight:800;font-size:14px;padding:0 6px;color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:38px;font-weight:800;font-size:13.5px;cursor:pointer}
 .chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.view-tabs{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 14px}
+.view-tab{flex:1;min-width:170px;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:14px;padding:13px 16px;font-weight:900;font-size:16px;cursor:pointer;font-family:"Cairo"}
+.view-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.view-tab .cnt{display:inline-block;min-width:26px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:13.5px;margin-inline-start:6px}
+.view-tab.active .cnt{background:#fff;color:var(--accent)}
 
 /* Table */
 .table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
@@ -362,7 +367,11 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   </div>
 
   <section class="card">
-    <h2>سجل الطلبات</h2>
+    <h2 id="regTitle">سجل الطلبات الجارية</h2>
+    <div class="view-tabs" role="group" aria-label="التبديل بين الطلبات الجارية وتقرير المنفذة">
+      <button type="button" class="view-tab active" id="viewActive" aria-pressed="true">📋 الطلبات الجارية<span class="cnt" id="cntActive">0</span></button>
+      <button type="button" class="view-tab" id="viewDone" aria-pressed="false">✅ تقرير المنفذة<span class="cnt" id="cntDone">0</span></button>
+    </div>
     <div class="toolbar">
       <div class="search">
         <label for="q">بحث</label>
@@ -382,7 +391,6 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       <button type="button" class="chip" data-f="new" aria-pressed="false">مسجل</button>
       <button type="button" class="chip" data-f="quotes" aria-pressed="false">عروض الأسعار</button>
       <button type="button" class="chip" data-f="decision" aria-pressed="false">تم البت</button>
-      <button type="button" class="chip" data-f="done" aria-pressed="false">تم التنفيذ</button>
     </div>
 
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px">
@@ -613,6 +621,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   var quietFails = 0;
   var editingId = null;
   var filter = "all";
+  var view = "active"; /* active: الطلبات الجارية — done: تقرير المنفذة لوحده */
   var pendingDelete = null;
   var pendingCatDelete = null;
   var editingCatId = null;
@@ -903,11 +912,14 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     var anyOpen = document.querySelector(".overlay.open") !== null;
     document.body.style.overflow = anyOpen ? "hidden" : "";
   }
+  /* الطلب المنفذ يخرج تلقائيًا من قائمة الجارية ويعيش في تقرير المنفذة بس */
+  function inView(r){ return view==="done" ? !!r.exec : !r.exec; }
   function visible(){
     var q = $("q").value.trim().toLowerCase();
     /* حارس: المتصفح يملأ خانة البحث بالإيميل تلقائيًا أحيانًا فيخفي كل الطلبات — تجاهل الإيميل الكامل فقط */
     if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q)) q = "";
     return requests.filter(function(r){
+      if(!inView(r)) return false;
       var st = statusOf(r).key;
       if(filter!=="all" && st!==filter) return false;
       if(q){
@@ -946,9 +958,14 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     $("stDone").textContent = done;
     $("stDecision").textContent = dec;
     $("stProgress").textContent = requests.length - done;
+    $("cntActive").textContent = requests.length - done;
+    $("cntDone").textContent = done;
+    $("regTitle").textContent = view==="done" ? "تقرير الطلبات المنفذة" : "سجل الطلبات الجارية";
+    $("chips").style.display = view==="done" ? "none" : "";
+    $("openPrint").textContent = view==="done" ? "🖨️ معاينة وطباعة التقرير" : "🖨️ معاينة وطباعة السجل";
 
-    /* السجل مخفي افتراضيًا ويظهر فقط عند البحث أو اختيار فلتر، عشان ما يفتحش على كل الطلبات */
-    var searching = comboQuery() !== "" || filter !== "all";
+    /* سجل الجارية مخفي افتراضيًا ويظهر فقط عند البحث أو اختيار فلتر؛ تقرير المنفذة يظهر على طول */
+    var searching = view==="done" || comboQuery() !== "" || filter !== "all";
     if(!searching && requests.length){
       tbody.innerHTML = "";
       cards.innerHTML = "";
@@ -963,7 +980,10 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       cards.innerHTML = "";
       var eb = $("emptyBox");
       /* رسالة خطأ التحميل تظهر فقط عندما لا توجد بيانات أصلًا؛ وإلا فالسبب الفلتر/البحث */
-      eb.innerHTML = (loadFailed && requests.length===0) ? "<b>تعذّر تحميل البيانات — تحقق من الاتصال بالإنترنت ثم اضغط «تحديث»</b>" : requests.length===0 ? "<b>لا توجد طلبات مسجلة بعد</b>" : "<b>لا توجد طلبات مطابقة — امسح البحث أو اختر «الكل»</b><br><button type=\"button\" class=\"btn btn-outline btn-sm\" data-clear-search style=\"margin-top:10px\">مسح البحث والفلتر</button>";
+      eb.innerHTML = (loadFailed && requests.length===0) ? "<b>تعذّر تحميل البيانات — تحقق من الاتصال بالإنترنت ثم اضغط «تحديث»</b>"
+        : requests.length===0 ? "<b>لا توجد طلبات مسجلة بعد</b>"
+        : (view==="done" && comboQuery()==="") ? "<b>لا توجد طلبات منفذة بعد — أول ما تسجل تاريخ تنفيذ لأي طلب هيتنقل هنا لوحده</b>"
+        : "<b>لا توجد طلبات مطابقة في القائمة دي — امسح البحث أو اختر «الكل»</b><br><button type=\"button\" class=\"btn btn-outline btn-sm\" data-clear-search style=\"margin-top:10px\">مسح البحث والفلتر</button>";
       eb.style.display = "block";
       return;
     }
@@ -1412,7 +1432,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       var cleared = await dbUpdateStep(tid, tf, "");
       upsertLocal(cleared);
       closeStepModal();
-      showToast("تم مسح تاريخ المرحلة.", true);
+      showToast(tf==="exec" ? "تم مسح تاريخ التنفيذ، والطلب رجع لقائمة الطلبات الجارية." : "تم مسح تاريخ المرحلة.", true);
       await loadRequests(true);
     }catch(err){ showStepMsg("تعذّر المسح: " + friendlyErr(err), false); console.error(err); }
     finally{ $("stepClear").disabled = false; }
@@ -1436,8 +1456,9 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       upsertLocal(updated);
       closeStepModal();
       await loadRequests(true);
-      if(isFormOpen()) showMsg("تم تسجيل "+label+" للطلب رقم "+num+" بتاريخ "+fmtD(v)+".", true);
-      else showToast("تم تسجيل "+label+" للطلب رقم "+num+".", true);
+      var moved = (tf==="exec") ? " واتنقل لتقرير المنفذة." : "";
+      if(isFormOpen()) showMsg("تم تسجيل "+label+" للطلب رقم "+num+" بتاريخ "+fmtD(v)+"."+moved, true);
+      else showToast("تم تسجيل "+label+" للطلب رقم "+num+"."+moved, true);
     }catch(err){ showStepMsg("تعذّر الحفظ: " + friendlyErr(err), false); console.error(err); }
     finally{ $("stepSave").disabled = false; }
   });
@@ -1540,6 +1561,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     var q = comboQuery();
     if(!q){ hideCombo(); return; }
     var list = requests.filter(function(r){
+      if(!inView(r)) return false;
       var hay = (r.number+" "+r.desc+" "+itemsText(r)+" "+(r.notes||"")+" "+fmt(r.date)+" "+fmt(r.quotes)+" "+fmt(r.decision)+" "+fmt(r.exec)+" "+fmtD(r.date)+" "+fmtD(r.quotes)+" "+fmtD(r.decision)+" "+fmtD(r.exec)+" "+statusOf(r).label).toLowerCase();
       return hay.indexOf(q) !== -1;
     }).slice(0, 8);
@@ -1563,7 +1585,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   /* سهم خانة البحث: يعرض كل أرقام الطلبات المسجلة للاختيار منها */
   function toggleComboAll(){
     if(!$("comboList").hidden){ hideCombo(); return; }
-    showComboList(requests.slice(0, 50));
+    showComboList(requests.filter(inView).slice(0, 50));
   }
   function markComboActive(){
     Array.prototype.forEach.call(document.querySelectorAll(".combo-item"), function(el, i){
@@ -1600,6 +1622,21 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     else if(e.key === "Enter" && comboActive >= 0){ e.preventDefault(); pickCombo(comboActive); }
     else if(e.key === "Escape"){ hideCombo(); }
   });
+  /* التبديل بين قائمة الجارية وتقرير المنفذة */
+  function setView(v){
+    view = v;
+    $("viewActive").classList.toggle("active", v==="active");
+    $("viewDone").classList.toggle("active", v==="done");
+    $("viewActive").setAttribute("aria-pressed", v==="active" ? "true" : "false");
+    $("viewDone").setAttribute("aria-pressed", v==="done" ? "true" : "false");
+    $("q").value = "";
+    filter = "all";
+    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(c){ c.classList.toggle("active", c.getAttribute("data-f")==="all"); c.setAttribute("aria-pressed", c.getAttribute("data-f")==="all" ? "true" : "false"); });
+    hideCombo();
+    render();
+  }
+  $("viewActive").addEventListener("click", function(){ setView("active"); });
+  $("viewDone").addEventListener("click", function(){ setView("done"); });
   $("chips").addEventListener("click", function(e){
     var chip = e.target.closest(".chip"); if(!chip) return;
     filter = chip.getAttribute("data-f");
@@ -1642,7 +1679,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
 
   /* ---------- الطباعة ---------- */
   function buildPrintHTML(){
-    var list = requests.slice(); /* الطباعة تعرض السجل كاملًا دائمًا، بغض النظر عن البحث أو الفلتر */
+    var list = requests.filter(inView); /* الطباعة للقائمة المفتوحة: الجارية أو تقرير المنفذة، بغض النظر عن البحث أو الفلتر */
     var today = new Date();
     var todayStr = today.getFullYear()+"/"+String(today.getMonth()+1).padStart(2,"0")+"/"+String(today.getDate()).padStart(2,"0");
     var head = "<thead><tr>"+
@@ -1661,7 +1698,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       : list.length
       ? "<table>"+head+"<tbody>"+rows+"</tbody></table>"
       : "<p style='text-align:center'>لا توجد طلبات</p>";
-    return "<h2>متابعة طلبات الشراء</h2>"+
+    return "<h2>"+(view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية")+"</h2>"+
       "<div class='meta'>تاريخ الطباعة: "+todayStr+" &nbsp;•&nbsp; عدد الطلبات: "+(loadFailed ? "غير معروف — تعذّر التحميل" : list.length)+"</div>"+
       table;
   }
@@ -1672,7 +1709,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   }
   function standalonePrintFile(){
     var inner = buildPrintHTML();
-    return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>متابعة طلبات الشراء — طباعة</title>"+
+    return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>"+(view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية")+" — طباعة</title>"+
       "<style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead{display:table-header-group}thead th{background:#e8e8e8;text-align:center}</style></head><body>"+
       inner + "</body></html>";
   }
@@ -1680,7 +1717,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     var blob = new Blob([standalonePrintFile()], {type:"text/html;charset=utf-8"});
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "سجل-طلبات-الشراء-للطباعة.html";
+    a.download = view==="done" ? "تقرير-الطلبات-المنفذة-للطباعة.html" : "سجل-الطلبات-الجارية-للطباعة.html";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
   }
@@ -1693,7 +1730,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
 
   /* ---------- تصدير / استيراد Excel (CSV) ---------- */
   function exportCSV(){
-    var list = requests.slice(); /* التصدير للسجل الكامل دائمًا مثل الطباعة، وليس المُصفّى فقط */
+    var list = requests.filter(inView); /* التصدير للقائمة المفتوحة مثل الطباعة: الجارية أو تقرير المنفذة */
     var head = ["م","رقم الطلب","تاريخ الطلب","وصف وبيانات الطلب","الأصناف","تاريخ عروض الأسعار","تاريخ البت","تاريخ التنفيذ","الحالة","ملاحظات"];
     /* تعقيم حقن صيغ Excel: قيمة تبدأ بـ = + - @ | % تُسبق بفاصلة عليا */
     function cell(v){
@@ -1708,7 +1745,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     var blob = new Blob(["\ufeff"+lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "متابعة-طلبات-الشراء.csv";
+    a.download = view==="done" ? "تقرير-الطلبات-المنفذة.csv" : "متابعة-طلبات-الشراء-الجارية.csv";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
   }
