@@ -372,6 +372,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       <button type="button" class="view-tab active" id="viewActive" aria-pressed="true">📋 الطلبات الجارية<span class="cnt" id="cntActive">0</span></button>
       <button type="button" class="view-tab" id="viewDone" aria-pressed="false">✅ تقرير المنفذة<span class="cnt" id="cntDone">0</span></button>
     </div>
+    <button type="button" class="btn btn-outline" id="backToMain" style="display:none;margin-bottom:12px">↩️ رجوع إلى القائمة الرئيسية</button>
     <div class="toolbar">
       <div class="search">
         <label for="q">بحث</label>
@@ -962,6 +963,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     $("cntDone").textContent = done;
     $("regTitle").textContent = view==="done" ? "تقرير الطلبات المنفذة" : "سجل الطلبات الجارية";
     $("chips").style.display = view==="done" ? "none" : "";
+    $("backToMain").style.display = view==="done" ? "" : "none";
     $("openPrint").textContent = view==="done" ? "🖨️ معاينة وطباعة التقرير" : "🖨️ معاينة وطباعة السجل";
     $("q").placeholder = view==="done" ? "ابحث في تقرير المنفذة برقم الطلب أو كلمة من الوصف…" : "ابحث في الطلبات الجارية برقم الطلب أو كلمة من الوصف…";
 
@@ -1638,6 +1640,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   }
   $("viewActive").addEventListener("click", function(){ setView("active"); });
   $("viewDone").addEventListener("click", function(){ setView("done"); });
+  $("backToMain").addEventListener("click", function(){ setView("active"); });
   $("chips").addEventListener("click", function(e){
     var chip = e.target.closest(".chip"); if(!chip) return;
     filter = chip.getAttribute("data-f");
