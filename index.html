@@ -963,6 +963,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     $("regTitle").textContent = view==="done" ? "تقرير الطلبات المنفذة" : "سجل الطلبات الجارية";
     $("chips").style.display = view==="done" ? "none" : "";
     $("openPrint").textContent = view==="done" ? "🖨️ معاينة وطباعة التقرير" : "🖨️ معاينة وطباعة السجل";
+    $("q").placeholder = view==="done" ? "ابحث في تقرير المنفذة برقم الطلب أو كلمة من الوصف…" : "ابحث في الطلبات الجارية برقم الطلب أو كلمة من الوصف…";
 
     /* سجل الجارية مخفي افتراضيًا ويظهر فقط عند البحث أو اختيار فلتر؛ تقرير المنفذة يظهر على طول */
     var searching = view==="done" || comboQuery() !== "" || filter !== "all";
