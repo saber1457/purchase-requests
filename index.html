@@ -351,8 +351,8 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
           <input id="fDate" type="date" required>
         </div>
         <div class="field full">
-          <label for="fDesc">وصف وبيانات الطلب *</label>
-          <textarea id="fDesc" placeholder="اكتب وصف الطلب وبياناته…" maxlength="2000" required></textarea>
+          <label for="fDesc">وصف وبيانات الطلب</label>
+          <textarea id="fDesc" placeholder="اكتب وصف الطلب وبياناته… أو سيبها فاضية وتتاخد من البنود" maxlength="2000" required></textarea>
         </div>
       </div>
       <div class="field full" style="margin-top:12px">
@@ -1351,7 +1351,12 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     var number = $("fNumber").value.trim();
     var date = $("fDate").value;
     var desc = $("fDesc").value.trim();
-    if(!number || !date || !desc){ showMsg("من فضلك املا رقم الطلب وتاريخ الطلب ووصف الطلب.", false); return; }
+    var formBands = collectFormItems();
+    if(!desc && formBands.length){
+      desc = formBands.map(function(it){ return it.name + (it.quantity ? " × " + it.quantity : ""); }).join(" - ");
+      $("fDesc").value = desc;
+    }
+    if(!number || !date || !desc){ showMsg("من فضلك املا رقم الطلب وتاريخ الطلب، ووصف الطلب أو بنوده.", false); return; }
     var dup = requests.some(function(r){ return r.number===number && String(r.id)!==String(editingId); });
     if(dup){ showMsg("رقم الطلب ده مسجل قبل كده. عدّل الطلب الموجود أو استخدم رقمًا آخر.", false); return; }
     /* المراحل لا تُسجَّل من هذا النموذج؛ تُسجَّل بعدين من أزرار السجل.
