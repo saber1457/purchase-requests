@@ -88,16 +88,25 @@ a{color:var(--accent)}
 .field label{display:block;font-weight:800;font-size:14px;margin-bottom:6px}
 .field input,.field textarea,.field select{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--ink);padding:10px 12px;font-size:16px}
 .field textarea{min-height:74px;resize:vertical}
-.item-row{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;margin-bottom:0;align-items:center}
+.item-row{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-bottom:0;align-items:center}
 .item-row-wrap{position:relative;margin-bottom:8px}
 .item-row input{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--ink);padding:10px 12px;font-size:16px}
 .item-num-wrap{position:relative}
 .item-num-wrap input{padding-right:36px}
 .item-name-wrap{position:relative}
 .item-name-wrap input{padding-right:36px}
-.items-list{margin-top:6px;font-size:13px;color:var(--muted);line-height:1.7}
-.items-list .item-line{display:block}
-.items-list b{color:var(--ink)}
+.items-table{border-collapse:collapse;width:100%;margin-top:8px;font-size:13px}
+.items-table th,.items-table td{border:1px solid var(--line);padding:5px 8px;text-align:right;vertical-align:top}
+.items-table thead th{background:var(--surface2);text-align:center;font-weight:800}
+.items-table td.qty,.items-table td.seq{text-align:center;white-space:nowrap}
+.req-report{border:1.5px solid #999;border-radius:8px;padding:14px;margin-bottom:18px;page-break-inside:avoid}
+.req-report h3{text-align:center;margin:0 0 10px;font-size:18px}
+.req-report .rep-meta{width:100%;border-collapse:collapse;margin-bottom:10px}
+.req-report .rep-meta th,.req-report .rep-meta td{border:1px solid #999;padding:6px 8px;font-size:13px;text-align:right}
+.req-report .rep-meta th{background:#e8e8e8;width:18%}
+.req-report .items-table th,.req-report .items-table td{border-color:#999;color:#111}
+.req-report .items-table thead th{background:#e8e8e8}
+@media print{.req-report{page-break-after:always;border:none;padding:0}.req-report:last-child{page-break-after:auto}}
 #catalogCard table{min-width:0}
 #catalogCard{position:relative}
 .cat-edit-input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--surface);color:var(--text)}
@@ -347,9 +356,9 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
         </div>
       </div>
       <div class="field full" style="margin-top:12px">
-        <label>أصناف الطلب</label>
+        <label>بنود الطلب</label>
         <div id="itemsEditor"></div>
-        <button class="btn btn-outline btn-sm" type="button" id="addItemBtn" style="margin-top:4px">+ إضافة صنف</button>
+        <button class="btn btn-outline btn-sm" type="button" id="addItemBtn" style="margin-top:4px">+ إضافة بند</button>
       </div>
       <div class="field" style="margin-top:12px">
         <label for="fNotes">ملاحظات</label>
@@ -574,19 +583,21 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   var ITEMS_TABLE = "purchase_request_items";
   var itemsByRequest = {};
   function toItem(row){
-    return { id: row.id, request_id: row.request_id, number: row.item_number || "", name: row.item_name || "" };
+    return { id: row.id, request_id: row.request_id, number: row.item_number || "", name: row.item_name || "", quantity: row.quantity || "" };
   }
   function itemsOf(r){ return itemsByRequest[String(r.id)] || []; }
-  function itemsText(r){ return itemsOf(r).map(function(it){ return it.number ? it.number + " " + it.name : it.name; }).join(" "); }
+  function itemsText(r){ return itemsOf(r).map(function(it){ return (it.number ? it.number + " " : "") + it.name + " " + (it.quantity || ""); }).join(" "); }
   function itemsHtml(r){
     var list = itemsOf(r);
     if(!list.length) return "";
-    return '<div class="items-list">' + list.map(function(it){
-      return it.number ? '<span class="item-line">• رقم الصنف <b>' + esc(it.number) + '</b> — ' + esc(it.name) + '</span>' : '<span class="item-line">• ' + esc(it.name) + '</span>';
-    }).join("") + '</div>';
+    return '<table class="items-table"><thead><tr><th>م</th><th>بيان الصنف</th><th>الكمية</th></tr></thead><tbody>' +
+      list.map(function(it, i){
+        var nm = it.number ? esc(it.number) + " — " + esc(it.name) : esc(it.name);
+        return '<tr><td class="seq">' + (i+1) + '</td><td>' + nm + '</td><td class="qty">' + esc(it.quantity || "—") + '</td></tr>';
+      }).join("") + '</tbody></table>';
   }
   function itemsCsv(r){
-    return itemsOf(r).map(function(it){ return it.number ? it.number + ": " + it.name : it.name; }).join("؛ ");
+    return itemsOf(r).map(function(it){ return (it.number ? it.number + ": " : "") + it.name + (it.quantity ? " × " + it.quantity : ""); }).join("؛ ");
   }
   async function saveItems(requestId, items, isEdit){
     if(isEdit){
@@ -594,7 +605,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       if(del.error) throw del.error;
     }
     if(!items.length) return;
-    var rows = items.map(function(it){ return { request_id: requestId, item_number: it.number, item_name: it.name }; });
+    var rows = items.map(function(it){ return { request_id: requestId, item_number: it.number, item_name: it.name, quantity: it.quantity || null }; });
     var res = await db.from(ITEMS_TABLE).insert(rows);
     if(res.error) throw res.error;
   }
@@ -1102,9 +1113,10 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       return '<div class="item-row-wrap">' +
         '<div class="item-row">' +
         '<div class="item-name-wrap">' +
-        '<input type="text" placeholder="اسم الصنف" maxlength="200" data-item-name="'+i+'" value="'+esc(it.name)+'">' +
+        '<input type="text" placeholder="بيان الصنف" maxlength="200" data-item-name="'+i+'" value="'+esc(it.name)+'">' +
         '<button type="button" class="combo-toggle" data-item-name-arrow="'+i+'" aria-label="عرض كل الأصناف" title="عرض كل الأصناف">▾</button>' +
         '</div>' +
+        '<input type="text" placeholder="الكمية" maxlength="50" data-item-qty="'+i+'" value="'+esc(it.quantity || "")+'">' +
         '<button type="button" class="btn btn-outline btn-sm" data-item-del="'+i+'" aria-label="حذف الصنف">✕</button>' +
         '</div>' +
         '<div class="combo-list item-suggest" hidden></div>' +
@@ -1112,8 +1124,8 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     }).join("");
   }
   function setFormItems(list){
-    formItems = (list || []).map(function(it){ return {name: it.name || "", fresh:false}; });
-    if(!formItems.length) formItems = [{name:"", fresh:true}];
+    formItems = (list || []).map(function(it){ return {name: it.name || "", quantity: it.quantity || "", fresh:false}; });
+    if(!formItems.length) formItems = [{name:"", quantity:"", fresh:true}];
     renderItemsEditor();
   }
   function collectFormItems(){
@@ -1121,16 +1133,18 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     for(var i=0;i<formItems.length;i++){
       var m = (formItems[i].name || "").trim();
       if(!m) continue;
-      out.push({number:"", name:m});
+      out.push({number:"", name:m, quantity:(formItems[i].quantity || "").trim()});
     }
     return out;
   }
   function itemsSnapshot(){
-    return (collectFormItems() || []).map(function(it){ return it.name; }).join("\u0001");
+    return (collectFormItems() || []).map(function(it){ return it.name + "\u0002" + it.quantity; }).join("\u0001");
   }
   $("itemsEditor").addEventListener("input", function(e){
     var m = e.target.getAttribute("data-item-name");
-    if(m !== null){ formItems[Number(m)].name = e.target.value; showItemSuggest(e.target); }
+    if(m !== null){ formItems[Number(m)].name = e.target.value; showItemSuggest(e.target); return; }
+    var q = e.target.getAttribute("data-item-qty");
+    if(q !== null){ formItems[Number(q)].quantity = e.target.value; }
   });
   $("itemsEditor").addEventListener("focusin", function(e){
     if(e.target.getAttribute("data-item-name") !== null) showItemSuggest(e.target);
@@ -1178,24 +1192,17 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   function pickItemSuggestion(s){
     var idx = Number(s.getAttribute("data-sug-row"));
     var name = s.getAttribute("data-sug-name");
-    var wasEmpty = !!formItems[idx].fresh;
     formItems[idx].name = name;
+    formItems[idx].fresh = false;
     var rows = document.querySelectorAll(".item-row");
     var row = rows[idx];
     if(row){
       var mi = row.querySelector("[data-item-name]");
-      if(mi){ mi.value = name; mi.focus(); }
+      if(mi) mi.value = name;
+      var qi = row.querySelector("[data-item-qty]");
+      if(qi) qi.focus();
     }
-    appendItemNameToDesc(name);
     hideAllItemSuggest();
-    /* الصف كان فاضي قبل الاختيار: الصنف اتسجل في الوصف بس، فالصف يفضى ويرجع جاهز لاختيار الصنف اللي بعده */
-    if(wasEmpty){
-      formItems[idx] = {name:"", fresh:true};
-      if(row){
-        var mi2 = row.querySelector("[data-item-name]");
-        if(mi2){ mi2.value = ""; mi2.focus(); }
-      }
-    }
   }
   /* سهم ▾ في خانة اسم الصنف: يعرض كل أصناف الدليل للاختيار منها */
   function showAllItemSuggestName(idx){
@@ -1264,9 +1271,9 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
         var rowIdx = Number(el.getAttribute("data-item-name"));
         var row = formItems[rowIdx];
         if(rowIdx === formItems.length - 1 && row && String(row.name).trim()){
-          formItems.push({name:"", fresh:true});
+          formItems.push({name:"", quantity:"", fresh:true});
           renderItemsEditor();
-          var inputs = $("itemsEditor").querySelectorAll("input");
+          var inputs = $("itemsEditor").querySelectorAll("[data-item-name]");
           if(inputs.length) inputs[inputs.length-1].focus();
           return;
         }
@@ -1308,9 +1315,9 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     renderItemsEditor();
   });
   $("addItemBtn").addEventListener("click", function(){
-    formItems.push({name:"", fresh:true});
+    formItems.push({name:"", quantity:"", fresh:true});
     renderItemsEditor();
-    var inputs = $("itemsEditor").querySelectorAll("input");
+    var inputs = $("itemsEditor").querySelectorAll("[data-item-name]");
     if(inputs.length) inputs[inputs.length-1].focus();
   });
   setFormItems([]);
@@ -1374,7 +1381,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       }
       try{
         await saveItems(savedId, items, !!editingId);
-        itemsByRequest[String(savedId)] = items.map(function(it,i){ return {id: "tmp"+i, request_id: savedId, number: it.number, name: it.name}; });
+        itemsByRequest[String(savedId)] = items.map(function(it,i){ return {id: "tmp"+i, request_id: savedId, number: it.number, name: it.name, quantity: it.quantity || ""}; });
       }catch(e2){
         showToast("تم حفظ الطلب لكن تعذّر حفظ الأصناف: " + friendlyErr(e2), false);
         console.error(e2);
@@ -1703,28 +1710,30 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
 
   /* ---------- الطباعة ---------- */
   function buildPrintHTML(){
-    var list = requests.filter(inView); /* الطباعة للقائمة المفتوحة: الجارية أو تقرير المنفذة، بغض النظر عن البحث أو الفلتر */
+    var list = requests.filter(inView); /* الطباعة للقائمة المفتوحة: الجارية أو تقرير المنفذة، وكل طلب تقرير لوحده */
     var today = new Date();
     var todayStr = today.getFullYear()+"/"+String(today.getMonth()+1).padStart(2,"0")+"/"+String(today.getDate()).padStart(2,"0");
-    var head = "<thead><tr>"+
-      "<th rowspan='2'>م</th><th rowspan='2'>رقم الطلب</th><th rowspan='2'>تاريخ الطلب</th><th rowspan='2'>وصف وبيانات الطلب</th>"+
-      "<th colspan='3'>موقف الطلب</th><th rowspan='2'>ملاحظات</th></tr>"+
-      "<tr><th>تاريخ عروض الأسعار</th><th>تاريخ البت</th><th>تاريخ التنفيذ</th></tr></thead>";
-    var rows = list.map(function(r,i){
-      var printNotes = r.exec ? ((r.notes ? r.notes + " — " : "") + "تم التنفيذ") : (r.notes || "");
-      return "<tr><td style='text-align:center'>"+(i+1)+"</td><td style='text-align:center'><b>"+esc(r.number)+"</b></td>"+
-        "<td style='text-align:center'>"+fmtD(r.date)+"</td><td>"+esc(r.desc)+itemsHtml(r)+"</td>"+
-        "<td style='text-align:center'>"+fmtD(r.quotes)+"</td><td style='text-align:center'>"+fmtD(r.decision)+"</td>"+
-        "<td style='text-align:center'>"+fmtD(r.exec)+"</td><td>"+esc(printNotes)+"</td></tr>";
-    }).join("");
-    var table = loadFailed
-      ? "<p style='text-align:center'><b>تعذّر تحميل البيانات — تحقق من الاتصال بالإنترنت ثم اضغط «تحديث»</b></p>"
-      : list.length
-      ? "<table>"+head+"<tbody>"+rows+"</tbody></table>"
-      : "<p style='text-align:center'>لا توجد طلبات</p>";
+    var body;
+    if(loadFailed){
+      body = "<p style='text-align:center'><b>تعذّر تحميل البيانات — تحقق من الاتصال بالإنترنت ثم اضغط «تحديث»</b></p>";
+    } else if(!list.length){
+      body = "<p style='text-align:center'>لا توجد طلبات</p>";
+    } else {
+      body = list.map(function(r){
+        var printNotes = r.exec ? ((r.notes ? r.notes + " — " : "") + "تم التنفيذ") : (r.notes || "—");
+        var bands = itemsOf(r).length ? itemsHtml(r) : "<p style='text-align:center'>لا توجد بنود مسجلة لهذا الطلب</p>";
+        return "<div class='req-report'>" +
+          "<h3>طلب شراء رقم " + esc(r.number) + "</h3>" +
+          "<table class='rep-meta'>" +
+          "<tr><th>تاريخ الطلب</th><td>" + fmtD(r.date) + "</td><th>وصف وبيانات الطلب</th><td>" + esc(r.desc) + "</td></tr>" +
+          "<tr><th>تاريخ عروض الأسعار</th><td>" + fmtD(r.quotes) + "</td><th>تاريخ البت</th><td>" + fmtD(r.decision) + "</td></tr>" +
+          "<tr><th>تاريخ التنفيذ</th><td>" + fmtD(r.exec) + "</td><th>ملاحظات</th><td>" + esc(printNotes) + "</td></tr>" +
+          "</table>" + bands + "</div>";
+      }).join("");
+    }
     return "<h2>"+(view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية")+"</h2>"+
       "<div class='meta'>تاريخ الطباعة: "+todayStr+" &nbsp;•&nbsp; عدد الطلبات: "+(loadFailed ? "غير معروف — تعذّر التحميل" : list.length)+"</div>"+
-      table;
+      body;
   }
   function openPrint(){
     $("printArea").innerHTML = buildPrintHTML();
@@ -1734,7 +1743,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   function standalonePrintFile(){
     var inner = buildPrintHTML();
     return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>"+(view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية")+" — طباعة</title>"+
-      "<style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead{display:table-header-group}thead th{background:#e8e8e8;text-align:center}</style></head><body>"+
+      "<style>@page{size:A4;margin:12mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table td.qty,.items-table td.seq{text-align:center}</style></head><body>"+
       inner + "</body></html>";
   }
   function downloadPrint(){
