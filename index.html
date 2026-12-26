@@ -111,6 +111,10 @@ a{color:var(--accent)}
 .sheet .items-table td.band-name{width:auto;white-space:normal}
 .req-report .items-table thead th{background:#e8e8e8}
 @media print{.req-report{page-break-after:always;border:none;padding:0}.req-report:last-child{page-break-after:auto}}
+.all-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.all-table th,.all-table td{border:1px solid #999;padding:6px 7px;text-align:right;vertical-align:top;color:#111}
+.all-table thead th{background:#e8e8e8;text-align:center}
+.all-table td.c{text-align:center;white-space:nowrap}
 #catalogCard table{min-width:0}
 #catalogCard{position:relative}
 .cat-edit-input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--surface);color:var(--text)}
@@ -1749,18 +1753,38 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       body = "<p style='text-align:center'><b>تعذّر تحميل البيانات — تحقق من الاتصال بالإنترنت ثم اضغط «تحديث»</b></p>";
     } else if(!list.length){
       body = "<p style='text-align:center'>لا توجد طلبات</p>";
+    } else if(printOne){
+      var r = printOne;
+      var printNotes = r.exec ? ((r.notes ? r.notes + " — " : "") + "تم التنفيذ") : (r.notes || "—");
+      var bands = itemsOf(r).length ? itemsHtml(r) : "<p style='text-align:center'>لا توجد بنود مسجلة لهذا الطلب</p>";
+      body = "<div class='req-report'>" +
+        "<h3>طلب شراء رقم " + esc(r.number) + "</h3>" +
+        "<table class='rep-meta'>" +
+        "<tr><th>تاريخ الطلب</th><td>" + fmtD(r.date) + "</td><th>وصف وبيانات الطلب</th><td>" + esc(r.desc) + "</td></tr>" +
+        "<tr><th>تاريخ عروض الأسعار</th><td>" + fmtD(r.quotes) + "</td><th>تاريخ البت</th><td>" + fmtD(r.decision) + "</td></tr>" +
+        "<tr><th>تاريخ التنفيذ</th><td>" + fmtD(r.exec) + "</td><th>ملاحظات</th><td>" + esc(printNotes) + "</td></tr>" +
+        "</table>" + bands + "</div>";
     } else {
-      body = list.map(function(r){
-        var printNotes = r.exec ? ((r.notes ? r.notes + " — " : "") + "تم التنفيذ") : (r.notes || "—");
-        var bands = itemsOf(r).length ? itemsHtml(r) : "<p style='text-align:center'>لا توجد بنود مسجلة لهذا الطلب</p>";
-        return "<div class='req-report'>" +
-          "<h3>طلب شراء رقم " + esc(r.number) + "</h3>" +
-          "<table class='rep-meta'>" +
-          "<tr><th>تاريخ الطلب</th><td>" + fmtD(r.date) + "</td><th>وصف وبيانات الطلب</th><td>" + esc(r.desc) + "</td></tr>" +
-          "<tr><th>تاريخ عروض الأسعار</th><td>" + fmtD(r.quotes) + "</td><th>تاريخ البت</th><td>" + fmtD(r.decision) + "</td></tr>" +
-          "<tr><th>تاريخ التنفيذ</th><td>" + fmtD(r.exec) + "</td><th>ملاحظات</th><td>" + esc(printNotes) + "</td></tr>" +
-          "</table>" + bands + "</div>";
-      }).join("");
+      /* طباعة الكل: جدول واحد والطلبات ورا بعضها في صفحة واحدة */
+      body = "<table class='all-table'><thead><tr>"+
+        "<th>م</th><th>رقم الطلب</th><th>تاريخ الطلب</th><th>وصف وبيانات الطلب</th>"+
+        "<th>تاريخ عروض الأسعار</th><th>تاريخ البت</th><th>تاريخ التنفيذ</th><th>ملاحظات</th>"+
+        "</tr></thead><tbody>"+
+        list.map(function(r,i){
+          var notes = r.exec ? ((r.notes ? r.notes + " — " : "") + "تم التنفيذ") : (r.notes || "—");
+          var bands = itemsOf(r).map(function(it){
+            return esc((it.number ? it.number + " " : "") + it.name) + (it.quantity ? " × " + esc(it.quantity) : "");
+          }).join("، ");
+          return "<tr><td class='c'>"+(i+1)+"</td>"+
+            "<td class='c'><b>"+esc(r.number)+"</b></td>"+
+            "<td class='c'>"+fmtD(r.date)+"</td>"+
+            "<td>"+esc(r.desc)+(bands ? "<br>"+bands : "")+"</td>"+
+            "<td class='c'>"+fmtD(r.quotes)+"</td>"+
+            "<td class='c'>"+fmtD(r.decision)+"</td>"+
+            "<td class='c'>"+fmtD(r.exec)+"</td>"+
+            "<td>"+esc(notes)+"</td></tr>";
+        }).join("")+
+        "</tbody></table>";
     }
     var title = printOne ? "تقرير طلب شراء رقم "+esc(printOne.number)
       : (view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية");
@@ -1783,7 +1807,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   function standalonePrintFile(){
     var inner = buildPrintHTML();
     return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>"+(printOne ? "تقرير طلب شراء رقم "+esc(printOne.number) : (view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية"))+" — طباعة</title>"+
-      "<style>@page{size:A4;margin:12mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table{width:auto}.items-table th,.items-table td{width:1%;white-space:nowrap}.items-table td.band-name{width:auto;white-space:normal}.items-table td.qty,.items-table td.seq{text-align:center}</style></head><body>"+
+      "<style>@page{size:A4 "+(printOne ? "portrait" : "landscape")+";margin:10mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table{width:auto}.items-table th,.items-table td{width:1%;white-space:nowrap}.items-table td.band-name{width:auto;white-space:normal}.items-table td.qty,.items-table td.seq{text-align:center}.all-table{font-size:12px}.all-table th,.all-table td{padding:5px 6px}.all-table thead th{background:#e8e8e8;text-align:center}.all-table td.c{text-align:center;white-space:nowrap}</style></head><body>"+
       inner + "</body></html>";
   }
   function downloadPrint(){
