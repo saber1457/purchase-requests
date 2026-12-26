@@ -964,15 +964,22 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     var has = !!val;
     return '<button type="button" class="step-mini '+field+(has?" has":"")+'" data-step-open="'+field+'" data-step-id="'+esc(String(r.id))+'" aria-label="تسجيل '+esc(meta.label)+' لطلب رقم '+esc(r.number)+'" title="تسجيل '+esc(meta.label)+' لوحده لطلب رقم '+esc(r.number)+'">'+esc(meta.buttonLabel)+'<span>'+(has?("✓ "+fmtD(val)):"+ تسجيل")+"</span></button>";
   }
+  function printBtnHtml(r){
+    return '<button type="button" class="btn btn-accent btn-sm" data-print-one="'+esc(String(r.id))+'" aria-label="طباعة تقرير طلب رقم '+esc(r.number)+' لوحده">🖨️ طباعة</button>';
+  }
   function actionsHtml(r){
-    if(!isAdmin()) return "";
-    return '<div class="row-actions">'+
-      '<button type="button" class="btn btn-outline btn-sm" data-edit="'+esc(String(r.id))+'">تعديل</button>'+
-      '<button type="button" class="btn btn-danger btn-sm" data-del="'+esc(String(r.id))+'">حذف</button>'+
-    "</div>"+
-    '<div class="step-actions">'+
-      stepMini(r,"quotes")+stepMini(r,"decision")+stepMini(r,"exec")+
-    "</div>";
+    var html = '<div class="row-actions">'+printBtnHtml(r);
+    if(isAdmin()){
+      html += '<button type="button" class="btn btn-outline btn-sm" data-edit="'+esc(String(r.id))+'">تعديل</button>'+
+        '<button type="button" class="btn btn-danger btn-sm" data-del="'+esc(String(r.id))+'">حذف</button>';
+    }
+    html += "</div>";
+    if(isAdmin()){
+      html += '<div class="step-actions">'+
+        stepMini(r,"quotes")+stepMini(r,"decision")+stepMini(r,"exec")+
+      "</div>";
+    }
+    return html;
   }
   function render(){
     var list = visible();
@@ -988,7 +995,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     $("chips").style.display = view==="done" ? "none" : "";
     $("backToMain").style.display = view==="done" ? "" : "none";
     $("backHome").style.display = view==="active" ? "" : "none";
-    $("openPrint").textContent = view==="done" ? "🖨️ معاينة وطباعة التقرير" : "🖨️ معاينة وطباعة السجل";
+    $("openPrint").textContent = "🖨️ طباعة الكل مع بعضه";
     $("q").placeholder = view==="done" ? "ابحث في تقرير المنفذة برقم الطلب أو كلمة من الوصف…" : "ابحث في الطلبات الجارية برقم الطلب أو كلمة من الوصف…";
 
     /* سجل الجارية مخفي افتراضيًا ويظهر فقط عند البحث أو اختيار فلتر؛ تقرير المنفذة يظهر على طول */
@@ -1044,10 +1051,10 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
         "</div>"+
         (r.notes?'<p class="notes">ملاحظات: '+esc(r.notes)+"</p>":"")+
         (isAdmin() ? '<div class="card-steps">'+stepMini(r,"quotes")+stepMini(r,"decision")+stepMini(r,"exec")+"</div>" : "")+
-        (isAdmin() ? '<div class="row-actions" style="margin-top:10px">'+
-          '<button type="button" class="btn btn-outline btn-sm" data-edit="'+esc(String(r.id))+'">تعديل كامل</button>'+
-          '<button type="button" class="btn btn-danger btn-sm" data-del="'+esc(String(r.id))+'">حذف</button>'+
-        "</div>" : "")+"</article>";
+        '<div class="row-actions" style="margin-top:10px">'+printBtnHtml(r)+
+          (isAdmin() ? '<button type="button" class="btn btn-outline btn-sm" data-edit="'+esc(String(r.id))+'">تعديل كامل</button>'+
+          '<button type="button" class="btn btn-danger btn-sm" data-del="'+esc(String(r.id))+'">حذف</button>' : "")+
+        "</div></article>";
     }).join("");
   }
 
@@ -1523,6 +1530,12 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
       openStepModal(stepBtn.getAttribute("data-step-id"), stepBtn.getAttribute("data-step-open"));
       return;
     }
+    var pr = e.target.closest("[data-print-one]");
+    if(pr){
+      var prr = requests.find(function(x){ return String(x.id)===pr.getAttribute("data-print-one"); });
+      if(prr) openPrintOne(prr);
+      return;
+    }
     var ed = e.target.closest("[data-edit]");
     var del = e.target.closest("[data-del]");
     if(ed){
@@ -1726,8 +1739,9 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   });
 
   /* ---------- الطباعة ---------- */
+  var printOne = null; /* طلب واحد لطباعة تقريره لوحده، أو null لطباعة الكل مع بعضه */
   function buildPrintHTML(){
-    var list = requests.filter(inView); /* الطباعة للقائمة المفتوحة: الجارية أو تقرير المنفذة، وكل طلب تقرير لوحده */
+    var list = printOne ? [printOne] : requests.filter(inView); /* الكل: القائمة المفتوحة (الجارية أو تقرير المنفذة) وكل طلب تقرير في صفحة لوحده — أو طلب واحد لوحده */
     var today = new Date();
     var todayStr = today.getFullYear()+"/"+String(today.getMonth()+1).padStart(2,"0")+"/"+String(today.getDate()).padStart(2,"0");
     var body;
@@ -1748,18 +1762,27 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
           "</table>" + bands + "</div>";
       }).join("");
     }
-    return "<h2>"+(view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية")+"</h2>"+
-      "<div class='meta'>تاريخ الطباعة: "+todayStr+" &nbsp;•&nbsp; عدد الطلبات: "+(loadFailed ? "غير معروف — تعذّر التحميل" : list.length)+"</div>"+
+    var title = printOne ? "تقرير طلب شراء رقم "+esc(printOne.number)
+      : (view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية");
+    return "<h2>"+title+"</h2>"+
+      "<div class='meta'>تاريخ الطباعة: "+todayStr+(printOne ? "" : " &nbsp;•&nbsp; عدد الطلبات: "+(loadFailed ? "غير معروف — تعذّر التحميل" : list.length))+"</div>"+
       body;
   }
   function openPrint(){
+    printOne = null;
+    $("printArea").innerHTML = buildPrintHTML();
+    $("printOverlay").classList.add("open");
+    updateBodyLock();
+  }
+  function openPrintOne(r){
+    printOne = r;
     $("printArea").innerHTML = buildPrintHTML();
     $("printOverlay").classList.add("open");
     updateBodyLock();
   }
   function standalonePrintFile(){
     var inner = buildPrintHTML();
-    return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>"+(view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية")+" — طباعة</title>"+
+    return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>"+(printOne ? "تقرير طلب شراء رقم "+esc(printOne.number) : (view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية"))+" — طباعة</title>"+
       "<style>@page{size:A4;margin:12mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table{width:auto}.items-table th,.items-table td{width:1%;white-space:nowrap}.items-table td.band-name{width:auto;white-space:normal}.items-table td.qty,.items-table td.seq{text-align:center}</style></head><body>"+
       inner + "</body></html>";
   }
@@ -1767,7 +1790,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     var blob = new Blob([standalonePrintFile()], {type:"text/html;charset=utf-8"});
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = view==="done" ? "تقرير-الطلبات-المنفذة-للطباعة.html" : "سجل-الطلبات-الجارية-للطباعة.html";
+    a.download = printOne ? "تقرير-طلب-شراء-"+printOne.number+"-للطباعة.html" : (view==="done" ? "تقرير-الطلبات-المنفذة-للطباعة.html" : "سجل-الطلبات-الجارية-للطباعة.html");
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
   }
