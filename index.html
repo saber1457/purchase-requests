@@ -118,6 +118,12 @@ a{color:var(--accent)}
 .all-table td.desc-cell{width:auto;white-space:normal}
 .all-table thead th{background:#e8e8e8;text-align:center}
 .all-table td.c{text-align:center;white-space:nowrap}
+.all-table td.bands-cell{padding:0;width:auto;white-space:normal}
+.bands-table{width:100%;border-collapse:collapse;font-size:12px}
+.bands-table th,.bands-table td{border:none;border-top:1px solid #999;border-left:1px solid #999;padding:4px 8px;text-align:right;vertical-align:top;color:#111;width:auto;white-space:normal}
+.bands-table th{background:#e8e8e8;text-align:center;border-top:none}
+.bands-table th:last-child,.bands-table td:last-child{border-left:none}
+.bands-table td.seq,.bands-table td.qty{text-align:center;white-space:nowrap;width:1%}
 #catalogCard table{min-width:0}
 #catalogCard{position:relative}
 .cat-edit-input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--surface);color:var(--text)}
@@ -1775,14 +1781,26 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
         "</tr></thead><tbody>"+
         list.map(function(r,i){
           var notes = r.exec ? ((r.notes ? r.notes + " — " : "") + "تم التنفيذ") : (r.notes || "—");
-          return "<tr><td class='c'>"+(i+1)+"</td>"+
-            "<td class='c'><b>"+esc(r.number)+"</b></td>"+
-            "<td class='c'>"+fmtD(r.date)+"</td>"+
-            "<td class='desc-cell'>"+esc(r.desc)+itemsHtml(r)+"</td>"+
+          var bands = itemsOf(r);
+          var span = bands.length ? " rowspan='2'" : "";
+          var html = "<tr><td class='c'"+span+">"+(i+1)+"</td>"+
+            "<td class='c'"+span+"><b>"+esc(r.number)+"</b></td>"+
+            "<td class='c'"+span+">"+fmtD(r.date)+"</td>"+
+            "<td class='desc-cell'>"+esc(r.desc)+"</td>"+
             "<td class='c'>"+fmtD(r.quotes)+"</td>"+
             "<td class='c'>"+fmtD(r.decision)+"</td>"+
             "<td class='c'>"+fmtD(r.exec)+"</td>"+
             "<td>"+esc(notes)+"</td></tr>";
+          if(bands.length){
+            html += "<tr><td class='bands-cell' colspan='5'>"+
+              "<table class='bands-table'><thead><tr><th>م</th><th>بنود الطلب</th><th>الكمية</th></tr></thead><tbody>"+
+              bands.map(function(it,j){
+                var nm = it.number ? esc(it.number) + " — " + esc(it.name) : esc(it.name);
+                return "<tr><td class='seq'>"+(j+1)+"</td><td>"+nm+"</td><td class='qty'>"+esc(it.quantity || "—")+"</td></tr>";
+              }).join("")+
+              "</tbody></table></td></tr>";
+          }
+          return html;
         }).join("")+
         "</tbody></table>";
     }
@@ -1807,7 +1825,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   function standalonePrintFile(){
     var inner = buildPrintHTML();
     return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>"+(printOne ? "تقرير طلب شراء رقم "+esc(printOne.number) : (view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية"))+" — طباعة</title>"+
-      "<style>@page{size:A4 "+(printOne ? "portrait" : "landscape")+";margin:10mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table{width:auto}.items-table th,.items-table td{width:1%;white-space:nowrap;border:none}.items-table thead th{background:none}.items-table td.band-name{width:auto;white-space:normal}.items-table td.qty,.items-table td.seq{text-align:center}.all-table{font-size:12px;width:auto}.all-table th,.all-table td{padding:4px 6px;width:1%;white-space:nowrap}.all-table td.desc-cell{width:auto;white-space:normal}.all-table thead th{background:#e8e8e8;text-align:center}.all-table td.c{text-align:center;white-space:nowrap}</style></head><body>"+
+      "<style>@page{size:A4 "+(printOne ? "portrait" : "landscape")+";margin:10mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table{width:auto}.items-table th,.items-table td{width:1%;white-space:nowrap;border:none}.items-table thead th{background:none}.items-table td.band-name{width:auto;white-space:normal}.items-table td.qty,.items-table td.seq{text-align:center}.all-table{font-size:12px;width:auto}.all-table th,.all-table td{padding:4px 6px;width:1%;white-space:nowrap}.all-table td.desc-cell{width:auto;white-space:normal}.all-table thead th{background:#e8e8e8;text-align:center}.all-table td.c{text-align:center;white-space:nowrap}.all-table td.bands-cell{padding:0;width:auto;white-space:normal}.bands-table{width:100%;font-size:12px}.bands-table th,.bands-table td{border:none;border-top:1px solid #999;border-left:1px solid #999;padding:4px 8px;width:auto;white-space:normal}.bands-table th{background:#e8e8e8;text-align:center;border-top:none}.bands-table th:last-child,.bands-table td:last-child{border-left:none}.bands-table td.seq,.bands-table td.qty{text-align:center;white-space:nowrap;width:1%}</style></head><body>"+
       inner + "</body></html>";
   }
   function downloadPrint(){
