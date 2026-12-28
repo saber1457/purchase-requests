@@ -612,7 +612,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   function itemsHtml(r){
     var list = itemsOf(r);
     if(!list.length) return "";
-    return '<table class="items-table"><colgroup><col style="width:8%"><col style="width:70%"><col style="width:22%"></colgroup><thead><tr><th>م</th><th>بيان الصنف</th><th>الكمية</th></tr></thead><tbody>' +
+    return '<table class="items-table"><colgroup><col style="width:8%"><col style="width:60%"><col style="width:32%"></colgroup><thead><tr><th>م</th><th>بيان الصنف</th><th>الكمية</th></tr></thead><tbody>' +
       list.map(function(it, i){
         var nm = it.number ? esc(it.number) + " — " + esc(it.name) : esc(it.name);
         return '<tr><td class="seq">' + (i+1) + '</td><td class="band-name">' + nm + '</td><td class="qty">' + esc(it.quantity || "—") + '</td></tr>';
