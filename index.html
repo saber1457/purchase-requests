@@ -1772,13 +1772,10 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
         "</tr></thead><tbody>"+
         list.map(function(r,i){
           var notes = r.exec ? ((r.notes ? r.notes + " — " : "") + "تم التنفيذ") : (r.notes || "—");
-          var bands = itemsOf(r).map(function(it){
-            return esc((it.number ? it.number + " " : "") + it.name) + (it.quantity ? " × " + esc(it.quantity) : "");
-          }).join("، ");
           return "<tr><td class='c'>"+(i+1)+"</td>"+
             "<td class='c'><b>"+esc(r.number)+"</b></td>"+
             "<td class='c'>"+fmtD(r.date)+"</td>"+
-            "<td>"+esc(r.desc)+(bands ? "<br>"+bands : "")+"</td>"+
+            "<td>"+esc(r.desc)+itemsHtml(r)+"</td>"+
             "<td class='c'>"+fmtD(r.quotes)+"</td>"+
             "<td class='c'>"+fmtD(r.decision)+"</td>"+
             "<td class='c'>"+fmtD(r.exec)+"</td>"+
