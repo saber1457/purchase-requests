@@ -105,14 +105,17 @@ a{color:var(--accent)}
 .req-report .rep-meta{width:100%;border-collapse:collapse;margin-bottom:10px}
 .req-report .rep-meta th,.req-report .rep-meta td{border:1px solid #999;padding:6px 8px;font-size:13px;text-align:right}
 .req-report .rep-meta th{background:#e8e8e8;width:18%}
-.req-report .items-table th,.req-report .items-table td{border-color:#999;color:#111}
+.req-report .items-table th,.req-report .items-table td{border:none;color:#111}
+.sheet .items-table th,.sheet .items-table td{border:none}
+.sheet .items-table thead th{background:none}
 .sheet .items-table{width:auto;table-layout:auto}
 .sheet .items-table th,.sheet .items-table td{width:1%;white-space:nowrap}
 .sheet .items-table td.band-name{width:auto;white-space:normal}
-.req-report .items-table thead th{background:#e8e8e8}
+.req-report .items-table thead th{background:none}
 @media print{.req-report{page-break-after:always;border:none;padding:0}.req-report:last-child{page-break-after:auto}}
-.all-table{width:100%;border-collapse:collapse;font-size:12.5px}
-.all-table th,.all-table td{border:1px solid #999;padding:6px 7px;text-align:right;vertical-align:top;color:#111}
+.all-table{width:auto;max-width:100%;border-collapse:collapse;font-size:12px}
+.all-table th,.all-table td{border:1px solid #999;padding:4px 6px;text-align:right;vertical-align:top;color:#111;width:1%;white-space:nowrap}
+.all-table td.desc-cell{width:auto;white-space:normal}
 .all-table thead th{background:#e8e8e8;text-align:center}
 .all-table td.c{text-align:center;white-space:nowrap}
 #catalogCard table{min-width:0}
@@ -999,7 +1002,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
     $("chips").style.display = view==="done" ? "none" : "";
     $("backToMain").style.display = view==="done" ? "" : "none";
     $("backHome").style.display = view==="active" ? "" : "none";
-    $("openPrint").textContent = "🖨️ طباعة الكل مع بعضه";
+    $("openPrint").textContent = "🖨️ طباعة التقارير";
     $("q").placeholder = view==="done" ? "ابحث في تقرير المنفذة برقم الطلب أو كلمة من الوصف…" : "ابحث في الطلبات الجارية برقم الطلب أو كلمة من الوصف…";
 
     /* سجل الجارية مخفي افتراضيًا ويظهر فقط عند البحث أو اختيار فلتر؛ تقرير المنفذة يظهر على طول */
@@ -1775,7 +1778,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
           return "<tr><td class='c'>"+(i+1)+"</td>"+
             "<td class='c'><b>"+esc(r.number)+"</b></td>"+
             "<td class='c'>"+fmtD(r.date)+"</td>"+
-            "<td>"+esc(r.desc)+itemsHtml(r)+"</td>"+
+            "<td class='desc-cell'>"+esc(r.desc)+itemsHtml(r)+"</td>"+
             "<td class='c'>"+fmtD(r.quotes)+"</td>"+
             "<td class='c'>"+fmtD(r.decision)+"</td>"+
             "<td class='c'>"+fmtD(r.exec)+"</td>"+
@@ -1804,7 +1807,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:22px}
   function standalonePrintFile(){
     var inner = buildPrintHTML();
     return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>"+(printOne ? "تقرير طلب شراء رقم "+esc(printOne.number) : (view==="done" ? "تقرير الطلبات المنفذة" : "متابعة طلبات الشراء — الطلبات الجارية"))+" — طباعة</title>"+
-      "<style>@page{size:A4 "+(printOne ? "portrait" : "landscape")+";margin:10mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table{width:auto}.items-table th,.items-table td{width:1%;white-space:nowrap}.items-table td.band-name{width:auto;white-space:normal}.items-table td.qty,.items-table td.seq{text-align:center}.all-table{font-size:12px}.all-table th,.all-table td{padding:5px 6px}.all-table thead th{background:#e8e8e8;text-align:center}.all-table td.c{text-align:center;white-space:nowrap}</style></head><body>"+
+      "<style>@page{size:A4 "+(printOne ? "portrait" : "landscape")+";margin:10mm}body{font-family:Arial,Tahoma,sans-serif;color:#111}h2{text-align:center;margin:0 0 4px}.meta{text-align:center;color:#444;font-size:13px;margin-bottom:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:7px 8px;font-size:13px;vertical-align:top}thead th{background:#e8e8e8;text-align:center}.req-report{page-break-after:always;margin-bottom:18px}.req-report:last-child{page-break-after:auto}.req-report h3{text-align:center;margin:0 0 10px}.rep-meta{margin-bottom:10px}.rep-meta th{background:#e8e8e8;width:18%;text-align:right}.items-table{width:auto}.items-table th,.items-table td{width:1%;white-space:nowrap;border:none}.items-table thead th{background:none}.items-table td.band-name{width:auto;white-space:normal}.items-table td.qty,.items-table td.seq{text-align:center}.all-table{font-size:12px;width:auto}.all-table th,.all-table td{padding:4px 6px;width:1%;white-space:nowrap}.all-table td.desc-cell{width:auto;white-space:normal}.all-table thead th{background:#e8e8e8;text-align:center}.all-table td.c{text-align:center;white-space:nowrap}</style></head><body>"+
       inner + "</body></html>";
   }
   function downloadPrint(){
